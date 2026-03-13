@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Service Chat - AI Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .message-enter {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .typing-indicator span {
+            animation: blink 1.4s infinite;
+            animation-fill-mode: both;
+        }
+        
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        
+        @keyframes blink {
+            0%, 60%, 100% {
+                opacity: 0.3;
+            }
+            30% {
+                opacity: 1;
+            }
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .chat-container {
+            height: calc(100vh - 200px);
+        }
+        
+        .scroll-smooth {
+            scroll-behavior: smooth;
+        }
+
+        /* Formatted message content styles */
+        .message-content h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0.75rem 0 0.5rem 0;
+            color: #1f2937;
+            line-height: 1.3;
+        }
+        
+        .message-content h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 0.65rem 0 0.4rem 0;
+            color: #374151;
+            line-height: 1.3;
+        }
+        
+        .message-content h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 0.5rem 0 0.3rem 0;
+            color: #4b5563;
+            line-height: 1.3;
+        }
+        
+        .message-content strong {
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .message-content ul, .message-content ol {
+            margin: 0.5rem 0;
+            padding-left: 1.5rem;
+        }
+        
+        .message-content li {
+            margin: 0.25rem 0;
+            line-height: 1.6;
+        }
+        
+        .message-content p {
+            margin: 0.35rem 0;
+            line-height: 1.6;
+        }
+        
+        .message-content code {
+            background: rgba(0, 0, 0, 0.08);
+            padding: 0.2rem 0.4rem;
+            border-radius: 0.25rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        
+        .message-content pre {
+            background: rgba(0, 0, 0, 0.05);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+        }
+        
+        .message-content pre code {
+            background: none;
+            padding: 0;
+        }
+        
+        /* User message content (white text) */
+        .user-message-content h1,
+        .user-message-content h2,
+        .user-message-content h3,
+        .user-message-content strong,
+        .user-message-content p,
+        .user-message-content li {
+            color: white;
+        }
+        
+        .user-message-content code {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        
+        .user-message-content pre {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Mode selector styles */
+        .mode-btn {
+            background: white;
+            color: #6b7280;
+            border: 2px solid #e5e7eb;
+        }
+        
+        .mode-btn:hover {
+            border-color: #9ca3af;
+        }
+        
+        .mode-active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+        
+        /* Image display styles */
+        .generated-image {
+            max-width: 100%;
+            border-radius: 1rem;
+            margin-top: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <div class="gradient-bg shadow-lg">
+        <div class="max-w-4xl mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="bg-white/20 backdrop-blur-sm rounded-full p-3">
+                        <i class="fas fa-headset text-white text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-white text-2xl font-bold">Customer Service</h1>
+                        <p class="text-white/80 text-sm">AI-Powered Support Assistant</p>
+                    </div>
+                </div>
+                <button onclick="clearChat()" class="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-4 py-2 rounded-lg transition duration-300 flex items-center space-x-2">
+                    <i class="fas fa-trash-alt"></i>
+                    <span>Clear Chat</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Container -->
+    <div class="max-w-4xl mx-auto px-4 py-6">
+        <div class="bg-white rounded-2xl shadow-xl overflow-hidden">
+            <!-- Chat Messages -->
+            <div id="chatMessages" class="chat-container overflow-y-auto p-6 space-y-4 scroll-smooth">
+                <!-- Welcome Message -->
+                <div class="flex items-start space-x-3 message-enter">
+                    <div class="flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+                            <i class="fas fa-robot text-white"></i>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <div class="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-2xl rounded-tl-sm p-4 shadow-sm">
+                            <p class="text-gray-800">👋 Hello! I'm your AI customer service assistant. How can I help you today?</p>
+                            <p class="text-gray-600 text-sm mt-2">I can assist you with.. </p>
+                           
+                        </div>
+                        <span class="text-xs text-gray-400 mt-1 block">Just now</span>
+                    </div>
+                </div>
+
+                {% for msg in messages %}
+                {% if msg.role == 'user' %}
+                <!-- User Message -->
+                <div class="flex items-start space-x-3 justify-end message-enter">
+                    <div class="flex-1 flex justify-end">
+                        <div class="max-w-[80%]">
+                            <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl rounded-tr-sm p-4 shadow-sm">
+                                <div class="user-message-content message-content">{{ msg.message|safe }}</div>
+                            </div>
+                            <span class="text-xs text-gray-400 mt-1 block text-right">{{ msg.timestamp|date:"h:i A" }}</span>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                            <i class="fas fa-user text-white"></i>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <!-- Assistant Message -->
+                <div class="flex items-start space-x-3 message-enter">
+                    <div class="flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+                            <i class="fas fa-robot text-white"></i>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <div class="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-2xl rounded-tl-sm p-4 shadow-sm">
+                            <div class="text-gray-800 message-content">{{ msg.message|safe }}</div>
+                        </div>
+                        <span class="text-xs text-gray-400 mt-1 block">{{ msg.timestamp|date:"h:i A" }}</span>
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+
+                <!-- Typing Indicator (hidden by default) -->
+                <div id="typingIndicator" class="flex items-start space-x-3 hidden">
+                    <div class="flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+                            <i class="fas fa-robot text-white"></i>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-2xl rounded-tl-sm px-6 py-4 shadow-sm">
+                        <div class="typing-indicator flex space-x-1">
+                            <span class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                            <span class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                            <span class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="border-t border-gray-200 p-4 bg-gray-50">
+                <!-- Mode Selector -->
+                <div class="flex items-center justify-center space-x-4 mb-4">
+                    <button 
+                        id="chatModeBtn" 
+                        onclick="switchMode('chat')" 
+                        class="mode-btn mode-active px-6 py-2 rounded-lg font-medium transition duration-300 flex items-center space-x-2"
+                    >
+                        <i class="fas fa-comments"></i>
+                        <span>Chat</span>
+                    </button>
+                    <button 
+                        id="imageModeBtn" 
+                        onclick="switchMode('image')" 
+                        class="mode-btn px-6 py-2 rounded-lg font-medium transition duration-300 flex items-center space-x-2"
+                    >
+                        <i class="fas fa-image"></i>
+                        <span>Generate Image</span>
+                    </button>
+                </div>
+                
+                <form id="chatForm" class="flex items-center space-x-3">
+                    <input 
+                        type="text" 
+                        id="messageInput" 
+                        placeholder="Type your message here..." 
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition duration-300"
+                        autocomplete="off"
+                    >
+                    <button 
+                        type="submit" 
+                        id="sendBtn"
+                        class="gradient-bg text-white px-6 py-3 rounded-xl hover:shadow-lg transition duration-300 flex items-center space-x-2"
+                    >
+                        <i class="fas fa-paper-plane" id="sendIcon"></i>
+                        <span id="sendText">Send</span>
+                    </button>
+                </form>
+                <p class="text-xs text-gray-400 mt-2 text-center" id="modeInfo">
+                    Powered by AI • Chat mode using Olmo 3.1
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const sessionId = "{{ session_id }}";
+        const chatMessages = document.getElementById('chatMessages');
+        const chatForm = document.getElementById('chatForm');
+        const messageInput = document.getElementById('messageInput');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const sendBtn = document.getElementById('sendBtn');
+        const sendIcon = document.getElementById('sendIcon');
+        const sendText = document.getElementById('sendText');
+        const modeInfo = document.getElementById('modeInfo');
+        
+        let currentMode = 'chat'; // 'chat' or 'image'
+
+        // Switch between chat and image generation mode
+        function switchMode(mode) {
+            currentMode = mode;
+            const chatModeBtn = document.getElementById('chatModeBtn');
+            const imageModeBtn = document.getElementById('imageModeBtn');
+            
+            if (mode === 'chat') {
+                chatModeBtn.classList.add('mode-active');
+                imageModeBtn.classList.remove('mode-active');
+                messageInput.placeholder = 'Type your message here...';
+                sendIcon.className = 'fas fa-paper-plane';
+                sendText.textContent = 'Send';
+                modeInfo.textContent = 'Powered by AI • Chat mode using Olmo 3.1';
+            } else {
+                imageModeBtn.classList.add('mode-active');
+                chatModeBtn.classList.remove('mode-active');
+                messageInput.placeholder = 'Describe the image you want to generate...';
+                sendIcon.className = 'fas fa-magic';
+                sendText.textContent = 'Generate';
+                modeInfo.textContent = 'Powered by AI • Image generation using Gemini 3.1 Flash';
+            }
+            
+            messageInput.focus();
+        }
+
+        // Auto-scroll to bottom
+        function scrollToBottom() {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Initial scroll
+        setTimeout(scrollToBottom, 100);
+
+        // Add user message to UI
+        function addUserMessage(message) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'flex items-start space-x-3 justify-end message-enter';
+            messageDiv.innerHTML = `
+                <div class="flex-1 flex justify-end">
+                    <div class="max-w-[80%]">
+                        <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-2xl rounded-tr-sm p-4 shadow-sm">
+                            <div class="user-message-content message-content">${markdownToHtml(message)}</div>
+                        </div>
+                        <span class="text-xs text-gray-400 mt-1 block text-right">Just now</span>
+                    </div>
+                </div>
+                <div class="flex-shrink-0">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                        <i class="fas fa-user text-white"></i>
+                    </div>
+                </div>
+            `;
+            chatMessages.insertBefore(messageDiv, typingIndicator);
+            scrollToBottom();
+        }
+
+        // Add assistant message to UI
+        function addAssistantMessage(message, imageUrl = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'flex items-start space-x-3 message-enter';
+            
+            let imageHtml = '';
+            if (imageUrl) {
+                imageHtml = `
+                    <div class="mt-3">
+                        <img src="${imageUrl}" alt="Generated Image" class="generated-image" 
+                             onload="scrollToBottom()" 
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <p style="display:none;" class="text-red-500 text-sm mt-1">⚠️ Failed to load image</p>
+                    </div>`;
+            }
+            
+            messageDiv.innerHTML = `
+                <div class="flex-shrink-0">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+                        <i class="fas fa-robot text-white"></i>
+                    </div>
+                </div>
+                <div class="flex-1">
+                    <div class="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-2xl rounded-tl-sm p-4 shadow-sm">
+                        <div class="text-gray-800 message-content">${markdownToHtml(message)}</div>
+                        ${imageHtml}
+                    </div>
+                    <span class="text-xs text-gray-400 mt-1 block">Just now</span>
+                </div>
+            `;
+            chatMessages.insertBefore(messageDiv, typingIndicator);
+            scrollToBottom();
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Convert markdown to HTML
+        function markdownToHtml(text) {
+            // Escape HTML first
+            let html = escapeHtml(text);
+            
+            // Headers (must come before bold)
+            html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+            html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+            html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+            
+            // Bold
+            html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/__(.+?)__/g, '<strong>$1</strong>');
+            
+            // Code blocks
+            html = html.replace(/```([\s\S]+?)```/g, '<pre><code>$1</code></pre>');
+            
+            // Inline code
+            html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+            
+            // Unordered lists
+            html = html.replace(/^[•\-\*] (.+)$/gm, '<li>$1</li>');
+            
+            // Ordered lists
+            html = html.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
+            
+            // Wrap consecutive list items
+            html = html.replace(/(<li>.*?<\/li>\s*)+/gs, function(match) {
+                if (match.includes('•') || match.includes('-') || match.includes('*')) {
+                    return '<ul>' + match + '</ul>';
+                }
+                return '<ol>' + match + '</ol>';
+            });
+            
+            // Paragraphs
+            html = html.replace(/\n\n/g, '</p><p>');
+            
+            // Wrap text in paragraphs if not already in a tag
+            const lines = html.split('\n');
+            html = lines.map(line => {
+                line = line.trim();
+                if (line && !line.match(/^<[^>]+>/)) {
+                    return '<p>' + line + '</p>';
+                }
+                return line;
+            }).join('\n');
+            
+            // Clean up extra p tags around block elements
+            html = html.replace(/<p>(<h[1-6]>)/g, '$1');
+            html = html.replace(/(<\/h[1-6]>)<\/p>/g, '$1');
+            html = html.replace(/<p>(<ul>)/g, '$1');
+            html = html.replace(/(<\/ul>)<\/p>/g, '$1');
+            html = html.replace(/<p>(<ol>)/g, '$1');
+            html = html.replace(/(<\/ol>)<\/p>/g, '$1');
+            html = html.replace(/<p>(<pre>)/g, '$1');
+            html = html.replace(/(<\/pre>)<\/p>/g, '$1');
+            html = html.replace(/<p><\/p>/g, '');
+            html = html.replace(/<p>\s*<\/p>/g, '');
+            
+            return html;
+        }
+
+        // Show/hide typing indicator
+        function showTypingIndicator() {
+            typingIndicator.classList.remove('hidden');
+            scrollToBottom();
+        }
+
+        function hideTypingIndicator() {
+            typingIndicator.classList.add('hidden');
+        }
+
+        // Handle form submission
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            // Add user message to UI
+            addUserMessage(message);
+            messageInput.value = '';
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+
+            // Show typing indicator
+            showTypingIndicator();
+
+            try {
+                let endpoint, data;
+                
+                if (currentMode === 'chat') {
+                    // Chat mode
+                    endpoint = '/api/send-message/';
+                    data = {
+                        message: message,
+                        session_id: sessionId
+                    };
+                } else {
+                    // Image generation mode
+                    endpoint = '/api/generate-image/';
+                    data = {
+                        message: message,
+                        session_id: sessionId
+                    };
+                }
+                
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const responseData = await response.json();
+
+                if (responseData.success) {
+                    // Add assistant response
+                    hideTypingIndicator();
+                    if (currentMode === 'image' && responseData.image_url) {
+                        addAssistantMessage(responseData.message, responseData.image_url);
+                    } else {
+                        addAssistantMessage(responseData.message);
+                    }
+                } else {
+                    hideTypingIndicator();
+                    alert('Error: ' + (responseData.error || 'Failed to get response'));
+                }
+            } catch (error) {
+                hideTypingIndicator();
+                console.error('Error:', error);
+                alert('Failed to send message. Please try again.');
+            } finally {
+                messageInput.disabled = false;
+                sendBtn.disabled = false;
+                messageInput.focus();
+            }
+        });
+
+        // Clear chat function
+        async function clearChat() {
+            if (!confirm('Are you sure you want to clear the chat history?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/clear-chat/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        session_id: sessionId
+                    })
+                });
+
+                if (response.ok) {
+                    location.reload();
+                } else {
+                    alert('Failed to clear chat');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to clear chat');
+            }
+        }
+
+        // Focus input on load
+        messageInput.focus();
+    </script>
+</body>
+</html>
